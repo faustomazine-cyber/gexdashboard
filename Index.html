@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GEX Dashboard B3</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/plotly.js/2.27.0/plotly.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:       #0a0e17;
+    --panel:    #0f1623;
+    --border:   #1e2d45;
+    --accent:   #00d4ff;
+    --green:    #00e676;
+    --red:      #ff4757;
+    --orange:   #ffa502;
+    --yellow:   #ffd32a;
+    --text:     #c8d8e8;
+    --text-dim: #6a8aaa;
+    --mono:     'Space Mono', monospace;
+    --sans:     'DM Sans', sans-serif;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { background:var(--bg); color:var(--text); font-family:var(--sans); min-height:100vh; overflow-x:hidden; }
+  body::before {
+    content:''; position:fixed; inset:0; z-index:0;
+    background-image: linear-gradient(rgba(0,212,255,0.03) 1px,transparent 1px), linear-gradient(90deg,rgba(0,212,255,0.03) 1px,transparent 1px);
+    background-size:40px 40px; pointer-events:none;
+  }
+  .wrapper { position:relative; z-index:1; max-width:1400px; margin:0 auto; padding:0 24px 40px; }
+
+  /* Header */
+  header { display:flex; align-items:center; justify-content:space-between; padding:20px 0 16px; border-bottom:1px solid var(--border); margin-bottom:20px; }
+  .logo { display:flex; align-items:center; gap:12px; }
+  .logo-icon { width:36px; height:36px; background:linear-gradient(135deg,var(--accent),#0070a8); border-radius:8px; display:flex; align-items:center; justify-content:center; font-family:var(--mono); font-size:13px; font-weight:700; color:#000; }
+  .logo-text { font-family:var(--mono); font-size:16px; font-weight:700; letter-spacing:0.08em; color:var(--accent); }
+  .logo-sub { font-size:11px; color:var(--text-dim); letter-spacing:0.05em; font-family:var(--mono); }
+  .header-meta { display:flex; align-items:center; gap:16px; }
+  .data-badge { display:flex; align-items:center; gap:6px; background:rgba(0,212,255,0.07); border:1px solid rgba(0,212,255,0.2); border-radius:6px; padding:5px 12px; font-family:var(--mono); font-size:11px; }
+  .dot { width:6px; height:6px; border-radius:50%; background:var(--orange); box-shadow:0 0 6px var(--orange); animation:pulse 2s infinite; }
+  .dot.live { background:var(--green); box-shadow:0 0 6px var(--green); }
+  .dot.real { background:var(--accent); box-shadow:0 0 6px var(--accent); }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+  .update-time { font-size:11px; color:var(--text-dim); font-family:var(--mono); }
+
+  /* Banner */
+  .banner { display:flex; align-items:center; gap:10px; border-radius:8px; padding:10px 16px; margin-bottom:16px; font-size:12px; font-family:var(--mono); }
+  .banner-warn  { background:rgba(255,165,2,0.08);  border:1px solid rgba(255,165,2,0.25);  color:var(--orange); }
+  .banner-ok    { background:rgba(0,212,255,0.06);  border:1px solid rgba(0,212,255,0.2);   color:var(--accent); }
+  .banner-good  { background:rgba(0,230,118,0.06);  border:1px solid rgba(0,230,118,0.2);   color:var(--green); }
+
+  /* OI Input Panel */
+  .oi-panel { background:var(--panel); border:1px solid var(--border); border-radius:12px; margin-bottom:20px; overflow:hidden; }
+  .oi-panel-header { display:flex; align-items:center; justify-content:space-between; padding:12px 18px; border-bottom:1px solid var(--border); cursor:pointer; user-select:none; }
+  .oi-panel-title { font-family:var(--mono); font-size:12px; font-weight:700; color:var(--accent); letter-spacing:0.06em; }
+  .oi-panel-sub { font-size:11px; color:var(--text-dim); margin-top:2px; }
+  .oi-panel-body { padding:16px 18px; display:none; }
+  .oi-panel-body.open { display:block; }
+  .oi-ticker-tabs { display:flex; gap:4px; margin-bottom:12px; }
+  .oi-tab { font-family:var(--mono); font-size:11px; font-weight:700; padding:5px 14px; border-radius:5px; border:1px solid var(--border); background:transparent; color:var(--text-dim); cursor:pointer; transition:all 0.15s; }
+  .oi-tab:hover { border-color:var(--accent); color:var(--accent); }
+  .oi-tab.active { background:rgba(0,212,255,0.1); border-color:var(--accent); color:var(--accent); }
+  .oi-instructions { font-size:11px; color:var(--text-dim); margin-bottom:10px; line-height:1.6; }
+  .oi-instructions code { background:rgba(0,212,255,0.1); color:var(--accent); padding:1px 6px; border-radius:3px; font-family:var(--mono); font-size:10px; }
+  .oi-textarea { width:100%; height:180px; background:rgba(0,0,0,0.4); border:1px solid var(--border); border-radius:8px; padding:10px 14px; font-family:var(--mono); font-size:11px; color:var(--text); resize:vertical; outline:none; transition:border-color 0.15s; line-height:1.5; }
+  .oi-textarea:focus { border-color:var(--accent); }
+  .oi-actions { display:flex; gap:8px; margin-top:10px; align-items:center; }
+  .btn { padding:7px 16px; border-radius:6px; cursor:pointer; font-family:var(--mono); font-size:11px; font-weight:700; letter-spacing:0.05em; border:none; transition:all 0.15s; }
+  .btn-primary { background:var(--accent); color:#000; }
+  .btn-primary:hover { background:#00b8d9; }
+  .btn-ghost { background:transparent; border:1px solid var(--border); color:var(--text-dim); }
+  .btn-ghost:hover { border-color:var(--accent); color:var(--accent); }
+  .btn-red { background:transparent; border:1px solid rgba(255,71,87,0.4); color:var(--red); }
+  .btn-red:hover { background:rgba(255,71,87,0.1); }
+  .oi-status { font-family:var(--mono); font-size:11px; color:var(--text-dim); }
+
+  /* Tabs */
+  .tabs { display:flex; gap:4px; margin-bottom:16px; }
+  .tab { font-family:var(--mono); font-size:12px; font-weight:700; letter-spacing:0.08em; padding:8px 20px; border-radius:6px; border:1px solid var(--border); background:transparent; color:var(--text-dim); cursor:pointer; transition:all 0.15s; }
+  .tab:hover { border-color:var(--accent); color:var(--accent); }
+  .tab.active { background:rgba(0,212,255,0.1); border-color:var(--accent); color:var(--accent); box-shadow:0 0 12px rgba(0,212,255,0.15); }
+  .tab.has-data::after { content:'●'; font-size:8px; margin-left:6px; color:var(--green); }
+
+  /* Stats */
+  .stats-row { display:grid; grid-template-columns:repeat(5,1fr); gap:12px; margin-bottom:16px; }
+  .stat-card { background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:14px 16px; position:relative; overflow:hidden; }
+  .stat-card::before { content:''; position:absolute; top:0; left:0; right:0; height:2px; background:var(--accent-color, var(--accent)); }
+  .stat-label { font-size:10px; font-family:var(--mono); color:var(--text-dim); letter-spacing:0.08em; text-transform:uppercase; margin-bottom:6px; }
+  .stat-value { font-family:var(--mono); font-size:18px; font-weight:700; }
+  .stat-sub { font-size:10px; color:var(--text-dim); margin-top:3px; }
+
+  /* Chart */
+  .chart-wrapper { background:var(--panel); border:1px solid var(--border); border-radius:12px; overflow:hidden; margin-bottom:16px; }
+  .chart-header { display:flex; align-items:center; justify-content:space-between; padding:14px 20px; border-bottom:1px solid var(--border); }
+  .chart-title { font-family:var(--mono); font-size:13px; font-weight:700; color:var(--text); letter-spacing:0.05em; }
+  .chart-subtitle { font-size:11px; color:var(--text-dim); margin-top:2px; }
+  .legend { display:flex; gap:16px; align-items:center; }
+  .legend-item { display:flex; align-items:center; gap:6px; font-size:11px; color:var(--text-dim); font-family:var(--mono); }
+  .legend-line { width:20px; height:2px; border-radius:1px; }
+  .legend-dash { width:20px; height:0; border-top:2px dashed; }
+  #chart { width:100%; height:560px; }
+
+  /* Levels */
+  .levels-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .levels-card { background:var(--panel); border:1px solid var(--border); border-radius:10px; overflow:hidden; }
+  .levels-title { padding:12px 16px; font-family:var(--mono); font-size:11px; font-weight:700; letter-spacing:0.08em; text-transform:uppercase; border-bottom:1px solid var(--border); }
+  .level-row { display:flex; align-items:center; justify-content:space-between; padding:10px 16px; border-bottom:1px solid rgba(30,45,69,0.6); transition:background 0.15s; }
+  .level-row:last-child { border-bottom:none; }
+  .level-row:hover { background:rgba(255,255,255,0.02); }
+  .level-name { font-family:var(--mono); font-size:11px; font-weight:700; letter-spacing:0.05em; }
+  .level-price { font-family:var(--mono); font-size:13px; font-weight:700; }
+  .level-gex { font-family:var(--mono); font-size:10px; color:var(--text-dim); text-align:right; }
+  .regime-badge { display:inline-flex; align-items:center; gap:8px; padding:6px 14px; border-radius:20px; font-family:var(--mono); font-size:11px; font-weight:700; letter-spacing:0.05em; }
+  .regime-pos { background:rgba(0,230,118,0.1); border:1px solid rgba(0,230,118,0.3); color:var(--green); }
+  .regime-neg { background:rgba(255,71,87,0.1); border:1px solid rgba(255,71,87,0.3); color:var(--red); }
+
+  footer { border-top:1px solid var(--border); padding:16px 0 0; display:flex; justify-content:space-between; align-items:center; font-size:11px; color:var(--text-dim); font-family:var(--mono); }
+
+  /* Toggle arrow */
+  .toggle-arrow { font-size:12px; color:var(--text-dim); transition:transform 0.2s; }
+  .toggle-arrow.open { transform:rotate(180deg); }
+</style>
+</head>
+<body>
+<div class="wrapper">
+
+  <header>
+    <div class="logo">
+      <div class="logo-icon">GEX</div>
+      <div>
+        <div class="logo-text">GEX DASHBOARD B3</div>
+        <div class="logo-sub">GAMMA EXPOSURE MONITOR</div>
+      </div>
+    </div>
+    <div class="header-meta">
+      <div class="data-badge">
+        <div class="dot" id="statusDot"></div>
+        <span id="statusText">INICIANDO</span>
+      </div>
+      <div class="update-time" id="updateTime">—</div>
+    </div>
+  </header>
+
+  <div class="banner banner-warn" id="mainBanner">
+    ⏳ Carregando candles via brapi.dev...
+  </div>
+
+  <!-- OI Input Panel -->
+  <div class="oi-panel">
+    <div class="oi-panel-header" onclick="toggleOIPanel()">
+      <div>
+        <div class="oi-panel-title">📋 ENTRADA DE DADOS — OPÇÕES B3 (OI + GAMMA)</div>
+        <div class="oi-panel-sub">Cole aqui os dados diários do site da B3 para cada ativo · Clique para expandir</div>
+      </div>
+      <span class="toggle-arrow" id="toggleArrow">▼</span>
+    </div>
+    <div class="oi-panel-body" id="oiPanelBody">
+      <div class="oi-ticker-tabs">
+        <button class="oi-tab active" id="oiTab-PETR4" onclick="switchOITab('PETR4')">PETR4</button>
+        <button class="oi-tab" id="oiTab-VALE3"  onclick="switchOITab('VALE3')">VALE3</button>
+        <button class="oi-tab" id="oiTab-BOVA11" onclick="switchOITab('BOVA11')">BOVA11</button>
+        <button class="oi-tab" id="oiTab-ITUB4"  onclick="switchOITab('ITUB4')">ITUB4</button>
+      </div>
+      <div class="oi-instructions">
+        Cole o conteúdo da tabela copiado do site da B3 (opcoes.net.br ou similar).<br>
+        Formato esperado: <code>Ticker  CALL/PUT  Strike  ...  Gamma  ...  Tit.</code> (colunas separadas por tab)<br>
+        Campos usados: <code>Tipo</code> · <code>Strike</code> · <code>Gamma</code> · <code>Tit.</code> (posições em aberto)<br>
+        Filtro automático: apenas opções semanais (<code>W</code> no ticker) e OI ≥ 100.
+      </div>
+      <textarea class="oi-textarea" id="oiTextarea" placeholder="Cole aqui os dados da tabela...&#10;&#10;Exemplo:&#10;PETRC424W2	CALL		A	42,40	ATM	-1,23	0,86	...	0,2176	...	14.200	68.200	57.300	7	20"></textarea>
+      <div class="oi-actions">
+        <button class="btn btn-primary" onclick="parseAndApplyOI()">▶ CALCULAR GEX</button>
+        <button class="btn btn-ghost"   onclick="clearOIData()">LIMPAR</button>
+        <button class="btn btn-red"     onclick="clearAllOIData()">LIMPAR TUDO</button>
+        <span class="oi-status" id="oiStatus">—</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <button class="tab active" id="tab-PETR4"  onclick="selectTicker('PETR4',this)">PETR4</button>
+    <button class="tab"        id="tab-VALE3"  onclick="selectTicker('VALE3',this)">VALE3</button>
+    <button class="tab"        id="tab-BOVA11" onclick="selectTicker('BOVA11',this)">BOVA11</button>
+    <button class="tab"        id="tab-ITUB4"  onclick="selectTicker('ITUB4',this)">ITUB4</button>
+  </div>
+
+  <!-- Stats -->
+  <div class="stats-row">
+    <div class="stat-card" style="--accent-color:var(--text)">
+      <div class="stat-label">PREÇO ATUAL</div>
+      <div class="stat-value" id="statPrice">—</div>
+      <div class="stat-sub"   id="statChange">—</div>
+    </div>
+    <div class="stat-card" style="--accent-color:var(--green)">
+      <div class="stat-label">CALL WALL</div>
+      <div class="stat-value" id="statCallWall" style="color:var(--green)">—</div>
+      <div class="stat-sub"   id="statCallWallGex">—</div>
+    </div>
+    <div class="stat-card" style="--accent-color:var(--red)">
+      <div class="stat-label">PUT WALL</div>
+      <div class="stat-value" id="statPutWall" style="color:var(--red)">—</div>
+      <div class="stat-sub"   id="statPutWallGex">—</div>
+    </div>
+    <div class="stat-card" style="--accent-color:var(--orange)">
+      <div class="stat-label">GAMMA FLIP</div>
+      <div class="stat-value" id="statFlip" style="color:var(--orange)">—</div>
+      <div class="stat-sub"   id="statFlipSub">—</div>
+    </div>
+    <div class="stat-card" style="--accent-color:var(--yellow)">
+      <div class="stat-label">REGIME GEX</div>
+      <div class="stat-value" id="statRegime" style="font-size:13px">—</div>
+      <div class="stat-sub"   id="statRegimeSub">—</div>
+    </div>
+  </div>
+
+  <!-- Chart -->
+  <div class="chart-wrapper">
+    <div class="chart-header">
+      <div>
+        <div class="chart-title"    id="chartTitle">— Candlestick 1H + Níveis GEX</div>
+        <div class="chart-subtitle" id="chartSubtitle">Aguardando dados...</div>
+      </div>
+      <div class="legend">
+        <div class="legend-item"><div class="legend-line" style="background:var(--green)"></div>Call Wall / R GEX</div>
+        <div class="legend-item"><div class="legend-line" style="background:var(--red)"></div>Put Wall / S GEX</div>
+        <div class="legend-item"><div class="legend-dash" style="border-color:var(--orange)"></div>Gamma Flip</div>
+      </div>
+    </div>
+    <div id="chart"></div>
+  </div>
+
+  <!-- Levels tables -->
+  <div class="levels-grid">
+    <div class="levels-card">
+      <div class="levels-title" style="color:var(--green)">▲ Resistências GEX (Calls)</div>
+      <div id="callLevels"></div>
+    </div>
+    <div class="levels-card">
+      <div class="levels-title" style="color:var(--red)">▼ Suportes GEX (Puts)</div>
+      <div id="putLevels"></div>
+    </div>
+  </div>
+
+  <footer>
+    <span>GEX Dashboard B3 · Sprint 1 · brapi.dev + B3 + Black-Scholes</span>
+    <span id="footerTime">—</span>
+  </footer>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════
+// CONFIG
+// ═══════════════════════════════════════════════════
+const BRAPI_TOKEN = 'xvpq95z4CiSgHq76LyueNT';
+const MIN_OI      = 100;   // US-07: filtro OI mínimo
+const SELIC       = 0.1075;
+
+// Estado global
+let currentTicker = 'PETR4';
+const candleCache = {};   // { TICKER: [...candles] }
+const oiDataStore = {};   // { TICKER: [...options] }
+let currentGex    = null;
+let currentCandles= null;
+
+// ═══════════════════════════════════════════════════
+// BLACK-SCHOLES
+// ═══════════════════════════════════════════════════
+function normPDF(x){ return Math.exp(-0.5*x*x)/Math.sqrt(2*Math.PI); }
+
+function bsGamma(S,K,T,r,sigma){
+  if(T<=0||sigma<=0||S<=0||K<=0) return 0;
+  const d1=(Math.log(S/K)+(r+0.5*sigma*sigma)*T)/(sigma*Math.sqrt(T));
+  return normPDF(d1)/(S*sigma*Math.sqrt(T));
+}
+
+// ═══════════════════════════════════════════════════
+// PARSER DO ARQUIVO B3
+// Colunas (tab-separated):
+// Ticker | Tipo | FM | Mod | Strike | A/I/OTM | Dist | Último | Var | Data | Neg | VolFin | VolImpl | Delta | Gamma | Theta$ | Theta% | Vega | IQ | Coberto | Travado | Descob | Tit | Lanç
+// Índices:   0      1    2    3      4          5      6     7      8    9    10    11       12       13     14      15       16      17   18    19       20       21      22    23
+// ═══════════════════════════════════════════════════
+function parseB3Table(rawText) {
+  const options = [];
+  const errors  = [];
+
+  const lines = rawText.split('\n')
+    .map(l => l.trim())
+    .filter(l => l.length > 0 && !l.startsWith('Ticker') && !l.startsWith('Opções'));
+
+  for (const line of lines) {
+    const cols = line.split('\t').map(c => c.trim());
+    if (cols.length < 23) continue;
+
+    const ticker  = cols[0];
+    const tipo    = cols[1].toUpperCase();  // CALL ou PUT
+    const strikeS = cols[4].replace(',','.');
+    const gammaS  = cols[14].replace(',','.');
+    const oiS     = cols[22].replace(/\./g,'').replace(',','.');  // Tit. = posições abertas
+
+    // US-05: filtrar apenas semanais — ticker contém 'W'
+    if (!ticker.toUpperCase().includes('W')) continue;
+    if (tipo !== 'CALL' && tipo !== 'PUT') continue;
+
+    const strike = parseFloat(strikeS);
+    const gamma  = parseFloat(gammaS);
+    const oi     = parseInt(oiS);
+
+    if (isNaN(strike) || isNaN(gamma) || isNaN(oi)) {
+      errors.push(`Linha ignorada (parse): ${ticker}`);
+      continue;
+    }
+
+    // US-07: filtro OI mínimo
+    if (oi < MIN_OI) continue;
+
+    options.push({ ticker, tipo, strike, gamma, oi });
+  }
+
+  return { options, errors };
+}
+
+// ═══════════════════════════════════════════════════
+// CALCULADORA GEX
+// GEX(strike) = Gamma × OI × 100
+// Calls: GEX positivo | Puts: GEX negativo
+// ═══════════════════════════════════════════════════
+function calculateGEXFromOptions(spot, options) {
+  // Agrega por strike
+  const strikeMap = {};
+  for (const opt of options) {
+    const k = opt.strike;
+    if (!strikeMap[k]) strikeMap[k] = { strike:k, callGex:0, putGex:0, callOI:0, putOI:0 };
+    const gexContrib = opt.gamma * opt.oi * 100;
+    if (opt.tipo === 'CALL') { strikeMap[k].callGex += gexContrib; strikeMap[k].callOI += opt.oi; }
+    else                     { strikeMap[k].putGex  += gexContrib; strikeMap[k].putOI  += opt.oi; }
+  }
+
+  const strikes = Object.values(strikeMap).sort((a,b) => a.strike - b.strike);
+  if (strikes.length === 0) return null;
+
+  // Call Wall: strike com maior GEX de calls
+  const callWall = strikes.reduce((a,b) => b.callGex > a.callGex ? b : a);
+  // Put Wall: strike com maior GEX de puts
+  const putWall  = strikes.reduce((a,b) => b.putGex  > a.putGex  ? b : a);
+
+  // R1/R2/R3: maiores GEX call acima do spot
+  const callLevels = strikes
+    .filter(s => s.strike >= spot && s.callGex > 0)
+    .sort((a,b) => b.callGex - a.callGex)
+    .slice(0,3)
+    .map((s,i) => ({ label:`R${i+1} GEX`, strike:s.strike, gex:s.callGex, oi:s.callOI }));
+
+  // S1/S2/S3: maiores GEX put abaixo do spot
+  const putLevels = strikes
+    .filter(s => s.strike <= spot && s.putGex > 0)
+    .sort((a,b) => b.putGex - a.putGex)
+    .slice(0,3)
+    .map((s,i) => ({ label:`S${i+1} GEX`, strike:s.strike, gex:s.putGex, oi:s.putOI }));
+
+  // Gamma Flip: strike onde GEX líquido acumulado (de baixo pra cima) muda de sinal
+  let cumGex = 0, gammaFlip = null;
+  for (const s of strikes) {
+    const prev = cumGex;
+    cumGex += s.callGex - s.putGex;
+    if (prev < 0 && cumGex >= 0) { gammaFlip = s.strike; break; }
+    if (prev > 0 && cumGex <= 0) { gammaFlip = s.strike; break; }
+  }
+  if (!gammaFlip) gammaFlip = +((callWall.strike + putWall.strike) / 2).toFixed(2);
+
+  const netGex = strikes.reduce((sum,s) => sum + s.callGex - s.putGex, 0);
+
+  return {
+    spot, gammaFlip,
+    callWall: callWall.strike, callWallGex: callWall.callGex,
+    putWall:  putWall.strike,  putWallGex:  putWall.putGex,
+    callLevels, putLevels,
+    netGex,
+    regime: netGex > 0 ? 'POSITIVO' : 'NEGATIVO',
+    source: 'B3-REAL',
+    optionCount: options.length,
+  };
+}
+
+// Fallback: GEX sintético via Black-Scholes quando não há dados B3
+function buildSyntheticGEX(spot, ticker) {
+  const volMap = { PETR4:0.42, VALE3:0.38, BOVA11:0.22, ITUB4:0.32 };
+  const sigma  = volMap[ticker] || 0.35;
+  const T      = 5/252;
+  const opts   = [];
+  for (let i = -8; i <= 8; i++) {
+    const K = +(spot*(1+i*0.01)).toFixed(2);
+    const g = bsGamma(spot,K,T,SELIC,sigma*(1+Math.abs(i)*0.02));
+    const baseOI = Math.floor((300+Math.random()*1500)*Math.exp(-Math.pow(i/5,2)*2));
+    if (baseOI < MIN_OI) continue;
+    const cOI = i>=0 ? Math.floor(baseOI*1.1) : Math.floor(baseOI*0.4);
+    const pOI = i<=0 ? Math.floor(baseOI*1.1) : Math.floor(baseOI*0.4);
+    if (cOI>=MIN_OI) opts.push({ticker:'',tipo:'CALL',strike:K,gamma:g,oi:cOI});
+    if (pOI>=MIN_OI) opts.push({ticker:'',tipo:'PUT', strike:K,gamma:g,oi:pOI});
+  }
+  const gex = calculateGEXFromOptions(spot, opts);
+  if (gex) gex.source = 'BS-SINTÉTICO';
+  return gex;
+}
+
+// ═══════════════════════════════════════════════════
+// BRAPI
+// ═══════════════════════════════════════════════════
+async function fetchBrapiCandles(ticker) {
+  if (candleCache[ticker]) return candleCache[ticker];
+  try {
+    const url = `https://brapi.dev/api/quote/${ticker}?interval=1h&range=5d&token=${BRAPI_TOKEN}`;
+    const res  = await fetch(url);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    const hist = data?.results?.[0]?.historicalDataPrice;
+    if (!hist?.length) throw new Error('historicalDataPrice vazio');
+    const candles = hist
+      .map(d=>({t:new Date(d.date*1000).toISOString(),o:d.open,h:d.high,l:d.low,c:d.close,v:d.volume||0}))
+      .filter(d=>d.o&&d.h&&d.l&&d.c)
+      .sort((a,b)=>new Date(a.t)-new Date(b.t));
+    if (candles.length < 3) throw new Error(`Poucos candles: ${candles.length}`);
+    candleCache[ticker] = candles;
+    return candles;
+  } catch(e) {
+    console.error(`[brapi] ${ticker}:`, e.message);
+    return null;
+  }
+}
+
+// ═══════════════════════════════════════════════════
+// RENDER CHART
+// ═══════════════════════════════════════════════════
+function renderChart(ticker, candles, gex) {
+  if (!candles?.length) return;
+  const times = candles.map(c=>c.t);
+  const xMin = times[0], xMax = times[times.length-1];
+
+  const candleTrace = {
+    type:'candlestick', x:times,
+    open:candles.map(c=>c.o), high:candles.map(c=>c.h),
+    low:candles.map(c=>c.l),  close:candles.map(c=>c.c),
+    name:ticker,
+    increasing:{ line:{color:'#00e676',width:1}, fillcolor:'rgba(0,230,118,0.8)' },
+    decreasing:{ line:{color:'#ff4757',width:1}, fillcolor:'rgba(255,71,87,0.8)'  },
+    whiskerwidth:0.3,
+  };
+
+  const shapes=[], annotations=[];
+
+  if (gex) {
+    const levels = [
+      { label:'Call Wall', price:gex.callWall, color:'#00e676', dash:'solid',  width:2.5 },
+      { label:'Put Wall',  price:gex.putWall,  color:'#ff4757', dash:'solid',  width:2.5 },
+      { label:'Gamma Flip',price:gex.gammaFlip,color:'#ffa502', dash:'dash',   width:1.5 },
+      ...gex.callLevels.map(l=>({ label:l.label, price:l.strike, color:'rgba(0,230,118,0.55)', dash:'dot', width:1 })),
+      ...gex.putLevels.map(l =>({ label:l.label, price:l.strike, color:'rgba(255,71,87,0.55)',  dash:'dot', width:1 })),
+    ];
+    for (const lv of levels) {
+      shapes.push({ type:'line',xref:'x',yref:'y', x0:xMin,x1:xMax,y0:lv.price,y1:lv.price,
+        line:{color:lv.color,width:lv.width,dash:lv.dash} });
+      annotations.push({ xref:'x',yref:'y',x:xMax,y:lv.price,xanchor:'left',yanchor:'middle',
+        text:`  ${lv.label} ${lv.price.toFixed(2)}`, showarrow:false,
+        font:{family:'Space Mono',size:10,color:lv.color},
+        bgcolor:'rgba(10,14,23,0.88)', borderpad:3 });
+    }
+    // Spot
+    annotations.push({ xref:'x',yref:'y',x:xMax,y:gex.spot,xanchor:'left',yanchor:'middle',
+      text:`  ▶ ${gex.spot.toFixed(2)}`, showarrow:false,
+      font:{family:'Space Mono',size:11,color:'#c8d8e8'},
+      bgcolor:'rgba(0,212,255,0.15)',bordercolor:'#00d4ff',borderwidth:1,borderpad:4 });
+  }
+
+  Plotly.newPlot('chart', [candleTrace], {
+    paper_bgcolor:'#0f1623', plot_bgcolor:'#0f1623',
+    margin:{l:60,r:150,t:20,b:40},
+    xaxis:{ type:'date',color:'#4a6080',gridcolor:'rgba(30,45,69,0.6)',
+      tickfont:{family:'Space Mono',size:10,color:'#4a6080'},rangeslider:{visible:false} },
+    yaxis:{ color:'#4a6080',gridcolor:'rgba(30,45,69,0.6)',
+      tickfont:{family:'Space Mono',size:10,color:'#4a6080'},tickformat:'.2f' },
+    shapes, annotations, showlegend:false,
+    hovermode:'x unified',
+    hoverlabel:{ bgcolor:'#0f1623',bordercolor:'#1e2d45',
+      font:{family:'Space Mono',size:11,color:'#c8d8e8'} },
+  }, { responsive:true, displayModeBar:true,
+    modeBarButtonsToRemove:['toImage','sendDataToCloud','editInChartStudio'],
+    displaylogo:false });
+}
+
+// ═══════════════════════════════════════════════════
+// UPDATE UI
+// ═══════════════════════════════════════════════════
+function updateStats(ticker, candles, gex) {
+  const last = candles[candles.length-1];
+  const prev = candles[candles.length-2] || last;
+  const chg  = ((last.c-prev.c)/prev.c*100).toFixed(2);
+
+  document.getElementById('statPrice').textContent  = `R$ ${last.c.toFixed(2)}`;
+  document.getElementById('statChange').textContent = `${chg>=0?'+':''}${chg}% última vela`;
+  document.getElementById('statChange').style.color = chg>=0 ? 'var(--green)' : 'var(--red)';
+
+  if (gex) {
+    document.getElementById('statCallWall').textContent    = `R$ ${gex.callWall.toFixed(2)}`;
+    document.getElementById('statCallWallGex').textContent = `GEX: ${fmt(gex.callWallGex)}`;
+    document.getElementById('statPutWall').textContent     = `R$ ${gex.putWall.toFixed(2)}`;
+    document.getElementById('statPutWallGex').textContent  = `GEX: ${fmt(gex.putWallGex)}`;
+    document.getElementById('statFlip').textContent        = `R$ ${gex.gammaFlip.toFixed(2)}`;
+    document.getElementById('statFlipSub').textContent     = last.c>gex.gammaFlip ? '↑ Spot acima do flip' : '↓ Spot abaixo do flip';
+    const r = gex.regime;
+    document.getElementById('statRegime').innerHTML  = `<span class="regime-badge ${r==='POSITIVO'?'regime-pos':'regime-neg'}">${r==='POSITIVO'?'🛡':'⚡'} ${r}</span>`;
+    document.getElementById('statRegimeSub').textContent = r==='POSITIVO' ? 'Vol tende a cair' : 'Vol tende a subir';
+  } else {
+    ['statCallWall','statPutWall','statFlip','statRegime'].forEach(id=>document.getElementById(id).textContent='Sem dados OI');
+    ['statCallWallGex','statPutWallGex','statFlipSub','statRegimeSub'].forEach(id=>document.getElementById(id).textContent='Cole dados B3 acima ↑');
+  }
+
+  const src = gex ? (gex.source === 'B3-REAL' ? `B3 real · ${gex.optionCount} opções semanais` : 'Black-Scholes sintético') : 'Sem dados OI';
+  document.getElementById('chartTitle').textContent    = `${ticker} — Candlestick 1H + Níveis GEX`;
+  document.getElementById('chartSubtitle').textContent = `brapi.dev · ${src} · OI mín. ${MIN_OI} contratos`;
+
+  const now = new Date().toLocaleString('pt-BR');
+  document.getElementById('updateTime').textContent = `ATT: ${now}`;
+  document.getElementById('footerTime').textContent  = now;
+}
+
+function fmt(v) {
+  if (v >= 1e6) return `${(v/1e6).toFixed(1)}M`;
+  if (v >= 1e3) return `${(v/1e3).toFixed(0)}K`;
+  return v.toFixed(0);
+}
+
+function renderLevelRows(containerId, levels, color) {
+  const container = document.getElementById(containerId);
+  if (!levels?.length) {
+    container.innerHTML = `<div class="level-row"><span class="oi-status">Cole dados B3 no painel acima ↑</span></div>`;
+    return;
+  }
+  container.innerHTML = levels.map(lv=>`
+    <div class="level-row">
+      <span class="level-name"  style="color:${color}">${lv.label}</span>
+      <span class="level-price" style="color:${color}">R$ ${lv.strike.toFixed(2)}</span>
+      <span class="level-gex">GEX ${fmt(lv.gex)} · OI ${lv.oi.toLocaleString('pt-BR')}</span>
+    </div>`).join('');
+}
+
+function renderAll(ticker, candles, gex) {
+  currentCandles = candles;
+  currentGex     = gex;
+  renderChart(ticker, candles, gex);
+  updateStats(ticker, candles, gex);
+  renderLevelRows('callLevels', gex?.callLevels, 'var(--green)');
+  renderLevelRows('putLevels',  gex?.putLevels,  'var(--red)');
+}
+
+// ═══════════════════════════════════════════════════
+// OI PANEL — ações
+// ═══════════════════════════════════════════════════
+let oiPanelOpen = false;
+let activeOITab = 'PETR4';
+
+function toggleOIPanel() {
+  oiPanelOpen = !oiPanelOpen;
+  document.getElementById('oiPanelBody').classList.toggle('open', oiPanelOpen);
+  document.getElementById('toggleArrow').classList.toggle('open', oiPanelOpen);
+}
+
+function switchOITab(ticker) {
+  // Salva textarea atual
+  const prev = document.getElementById('oiTextarea').value;
+  if (prev.trim()) localStorage.setItem(`oi_raw_${activeOITab}`, prev);
+
+  activeOITab = ticker;
+  document.querySelectorAll('.oi-tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById(`oiTab-${ticker}`).classList.add('active');
+
+  // Restaura textarea do novo ticker
+  const saved = localStorage.getItem(`oi_raw_${ticker}`) || '';
+  document.getElementById('oiTextarea').value = saved;
+
+  // Atualiza status
+  const parsed = oiDataStore[ticker];
+  document.getElementById('oiStatus').textContent = parsed
+    ? `✅ ${parsed.length} opções carregadas`
+    : saved ? '⚠ Dados não aplicados — clique CALCULAR GEX' : '—';
+}
+
+function parseAndApplyOI() {
+  const raw = document.getElementById('oiTextarea').value.trim();
+  if (!raw) { document.getElementById('oiStatus').textContent = '⚠ Nenhum dado colado'; return; }
+
+  const { options, errors } = parseB3Table(raw);
+
+  if (options.length === 0) {
+    document.getElementById('oiStatus').textContent = `❌ Nenhuma opção semanal válida encontrada. Verifique o formato.`;
+    console.warn('Erros de parse:', errors);
+    return;
+  }
+
+  // Salva raw e parsed
+  localStorage.setItem(`oi_raw_${activeOITab}`, raw);
+  oiDataStore[activeOITab] = options;
+
+  // Marca aba com dados
+  document.getElementById(`tab-${activeOITab}`)?.classList.add('has-data');
+
+  document.getElementById('oiStatus').textContent =
+    `✅ ${options.length} opções semanais · OI ≥ ${MIN_OI} · ${errors.length} linhas ignoradas`;
+
+  // Se o ticker ativo é o mesmo, recalcula e re-renderiza
+  if (activeOITab === currentTicker && currentCandles) {
+    const spot = currentCandles[currentCandles.length-1].c;
+    const gex  = calculateGEXFromOptions(spot, options);
+    renderAll(currentTicker, currentCandles, gex);
+    setBanner('good', `✅ GEX calculado com dados reais B3 · ${options.length} opções semanais · fonte: ${activeOITab}`);
+    setStatus('real', 'B3 REAL');
+  }
+}
+
+function clearOIData() {
+  document.getElementById('oiTextarea').value = '';
+  localStorage.removeItem(`oi_raw_${activeOITab}`);
+  delete oiDataStore[activeOITab];
+  document.getElementById(`tab-${activeOITab}`)?.classList.remove('has-data');
+  document.getElementById('oiStatus').textContent = 'Dados limpos';
+  if (activeOITab === currentTicker && currentCandles) reloadCurrentTicker();
+}
+
+function clearAllOIData() {
+  ['PETR4','VALE3','BOVA11','ITUB4'].forEach(t => {
+    localStorage.removeItem(`oi_raw_${t}`);
+    delete oiDataStore[t];
+    document.getElementById(`tab-${t}`)?.classList.remove('has-data');
+  });
+  document.getElementById('oiTextarea').value = '';
+  document.getElementById('oiStatus').textContent = 'Todos os dados OI limpos';
+  if (currentCandles) reloadCurrentTicker();
+}
+
+// ═══════════════════════════════════════════════════
+// LOAD PIPELINE
+// ═══════════════════════════════════════════════════
+async function loadTicker(ticker) {
+  setStatus('', 'CARREGANDO');
+
+  // 1. Candles via brapi
+  const candles = await fetchBrapiCandles(ticker);
+
+  if (!candles) {
+    setBanner('warn', `⚠ Não foi possível carregar candles do ${ticker} via brapi.dev`);
+    setStatus('', 'ERRO BRAPI');
+    return;
+  }
+
+  const spot = candles[candles.length-1].c;
+
+  // 2. GEX — usa dados B3 reais se disponíveis, senão Black-Scholes
+  let gex;
+  if (oiDataStore[ticker]?.length) {
+    gex = calculateGEXFromOptions(spot, oiDataStore[ticker]);
+    setBanner('good', `✅ ${ticker} · candles: brapi.dev · GEX: ${oiDataStore[ticker].length} opções reais B3`);
+    setStatus('real', 'B3 REAL');
+  } else {
+    gex = buildSyntheticGEX(spot, ticker);
+    setBanner('ok', `ℹ ${ticker} · candles: brapi.dev · GEX: Black-Scholes sintético · Cole dados B3 acima para GEX real`);
+    setStatus('live', 'BRAPI LIVE');
+  }
+
+  renderAll(ticker, candles, gex);
+}
+
+function reloadCurrentTicker() { loadTicker(currentTicker); }
+
+async function selectTicker(ticker, el) {
+  currentTicker = ticker;
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  el.classList.add('active');
+  // Sincroniza aba OI com ticker selecionado
+  switchOITab(ticker);
+  await loadTicker(ticker);
+}
+
+// ═══════════════════════════════════════════════════
+// UI HELPERS
+// ═══════════════════════════════════════════════════
+function setBanner(type, msg) {
+  const el = document.getElementById('mainBanner');
+  el.className = `banner banner-${type}`;
+  el.textContent = msg;
+}
+
+function setStatus(dotClass, text) {
+  const dot = document.getElementById('statusDot');
+  dot.className = 'dot' + (dotClass ? ` ${dotClass}` : '');
+  document.getElementById('statusText').textContent = text;
+}
+
+// ═══════════════════════════════════════════════════
+// RESTORE SAVED OI DATA
+// ═══════════════════════════════════════════════════
+function restoreSavedOI() {
+  ['PETR4','VALE3','BOVA11','ITUB4'].forEach(ticker => {
+    const raw = localStorage.getItem(`oi_raw_${ticker}`);
+    if (!raw) return;
+    const { options } = parseB3Table(raw);
+    if (options.length > 0) {
+      oiDataStore[ticker] = options;
+      document.getElementById(`tab-${ticker}`)?.classList.add('has-data');
+      console.log(`[restore] ${ticker}: ${options.length} opções restauradas do localStorage`);
+    }
+  });
+  // Restaura textarea do ticker inicial
+  const savedRaw = localStorage.getItem(`oi_raw_PETR4`) || '';
+  document.getElementById('oiTextarea').value = savedRaw;
+}
+
+// ═══════════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════════
+restoreSavedOI();
+loadTicker('PETR4');
+</script>
+</body>
+</html>
